@@ -504,6 +504,13 @@ void SnowFlake::SmoothSnowHeap(DisplayData* pDispData)
 		const float diff = h[x] - h[x + 1];
 		if (diff > threshold) { const float f = diff * SNOW_SMOOTH_RATE; h[x] -= f; h[x + 1] += f; }
 	}
+	const float maxHeight = pDispData->Height * SNOW_MAX_HEIGHT_FRACTION;
+float sum = 0.0f;
+for (const float v : h) sum += v;
+if (sum / static_cast<float>(n) >= maxHeight * SNOW_RESET_COVERAGE)
+{
+    pDispData->ClearSnowAccumulation();
+}
 }
 
 void SnowFlake::DrawSettledSnowSimple(ID2D1DeviceContext* dc, const DisplayData* pDispData)
