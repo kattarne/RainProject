@@ -90,7 +90,7 @@ private:
 	static constexpr float SNOW_DEPOSIT_FACTOR = 0.5f;
 	// Pile height cap as a fraction of scene height.
 	// ↑ lets drifts grow taller before they stop accumulating; ↓ keeps the pile shallow.
-	static constexpr float SNOW_MAX_HEIGHT_FRACTION = 0.35f;
+	static constexpr float SNOW_MAX_HEIGHT_FRACTION = 0.01f;
 	// Volume-conserving slope relaxation: each pass moves SNOW_SMOOTH_RATE of any
 	// adjacent height excess above SNOW_SMOOTH_THRESHOLD (px, DPI-scaled) into the
 	// lower neighbour. bigger rate = faster smoothing; bigger threshold = steeper.
