@@ -636,8 +636,12 @@ void DisplayWindow::HandleTaskBarChange() const
 
 void DisplayWindow::FindSceneRect(RECT& sceneRect, float& scaleFactor) const
 {
-	// Reused across calls (single-threaded; only the 2-sec timer / taskbar-change
-	// path) so the list isn't reallocated every invocation; cleared and refilled.
+	// Always use the full monitor rect as the scene, so rain/snow falls (and snow
+	// settles) at the very bottom of the screen whether or not the taskbar is
+	// visible, hidden, auto-hidden or hidden by a third-party tool.
+	// (The original behaviour subtracted the taskbar rect so the effects landed on
+	// top of the taskbar; that logic is intentionally removed.)
+	// Reused across calls (single-threaded) so the list isn't reallocated every time.
 	static std::vector<MonitorData> monitorDataList;
 	monitorDataList.clear();
 	EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&monitorDataList));
@@ -645,84 +649,10 @@ void DisplayWindow::FindSceneRect(RECT& sceneRect, float& scaleFactor) const
 	{
 		if (monitorData.Name == MonitorDat.Name)
 		{
-			HWND hTaskbarWnd = nullptr;
-			if (MonitorDat.IsPrimaryDisplay)
-			{
-				hTaskbarWnd = FindWindow(L"Shell_traywnd", nullptr);
-			}
-			else
-			{
-				//hTaskbarWnd = FindWindow(L"Shell_SecondaryTrayWnd", nullptr);
-
-				// Task bar name is same for all the non primary monitors. So we need to enumerate and find the correct one
-				// for each monitor.
-				while ((hTaskbarWnd = FindWindowEx(nullptr, hTaskbarWnd, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr)
-				{
-					const HMONITOR hMonitor = MonitorFromWindow(hTaskbarWnd, MONITOR_DEFAULTTONEAREST);
-					MONITORINFOEX monitorInfo;
-					monitorInfo.cbSize = sizeof(monitorInfo);
-					if (GetMonitorInfo(hMonitor, &monitorInfo) && monitorInfo.szDevice == MonitorDat.Name)
-					{
-						break;
-					}
-				}
-			}
-
-			// If the taskbar window isn't found (e.g. during session lock/unlock transitions),
-			// treat the full monitor rect as the scene rect.
-			if (hTaskbarWnd == nullptr)
-			{
-				sceneRect = MathUtil::NormalizeRect(monitorData.MonitorRect,
-				                                   monitorData.MonitorRect.top,
-				                                   monitorData.MonitorRect.left);
-				scaleFactor = static_cast<float>(monitorData.MonitorRect.bottom - monitorData.MonitorRect.top) / 1080.0f;
-				break;
-			}
-
-			RECT taskBarRect;
-			GetWindowRect(hTaskbarWnd, &taskBarRect);
-
-			RECT desktopRect = monitorData.MonitorRect;
-
+			const RECT desktopRect = monitorData.MonitorRect;
 			const int monitorHeight = desktopRect.bottom - desktopRect.top;
 			scaleFactor = static_cast<float>(monitorHeight) / 1080.0f;
-
-			// If a fullscreen app (other than let-it-rain itself) covers this monitor,
-			// the taskbar is hidden behind it — extend rain to the full monitor rect.
-			const HWND hwndFG = GetForegroundWindow();
-			if (hwndFG && hwndFG != WindowHandle)
-			{
-				RECT fgRect = {};
-				GetWindowRect(hwndFG, &fgRect);
-				if (fgRect.left  <= desktopRect.left  &&
-				    fgRect.top   <= desktopRect.top   &&
-				    fgRect.right >= desktopRect.right &&
-				    fgRect.bottom >= desktopRect.bottom)
-				{
-					// Fullscreen window detected — taskbar not visible, use full monitor
-					sceneRect = MathUtil::NormalizeRect(desktopRect, desktopRect.top, desktopRect.left);
-					break;
-				}
-			}
-
-			// Check if task bar is hidden and act accordingly
-			if ((taskBarRect.top >= desktopRect.bottom - 4) ||
-				(taskBarRect.right <= desktopRect.left + 2) ||
-				(taskBarRect.bottom <= desktopRect.top + 4) ||
-				(taskBarRect.left >= desktopRect.right - 2))
-			{
-				sceneRect = desktopRect;
-			}
-			else
-			{
-				sceneRect = MathUtil::SubtractRect(desktopRect, taskBarRect);
-				if (sceneRect.left - sceneRect.right == 0) // in case of any error
-				{
-					sceneRect = desktopRect;
-				}
-			}
-
-			sceneRect = MathUtil::NormalizeRect(sceneRect, desktopRect.top, desktopRect.left);
+			sceneRect = MathUtil::NormalizeRect(desktopRect, desktopRect.top, desktopRect.left);
 			break;
 		}
 	}
